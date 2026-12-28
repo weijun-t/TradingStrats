@@ -1,0 +1,9 @@
+source: Yahoo Finance via yfinance 1.9.0, ticker D05.SI
+retrieved_utc: 2026-12-28T08:47:52+00:00
+range: 2015-01-01 .. 2021-12-31
+prices: split-adjusted, NOT dividend-adjusted (Yahoo 'Close', auto_adjust=False)
+dropped_placeholder_bars: 2015-08-07, 2019-01-01, 2019-02-05, 2019-12-25, 2020-03-18
+share_basis: raw SGX price = csv price x 1.1 (Yahoo applied a bonus-issue adjustment)
+dividends: ex-dividend date, per share, same share basis as prices
+bars_sha256: c9db850604d41ce590c90267eb2b13ced67dc176272af40351fb8da1d89156d4
+dividends_sha256: 3012cbb637bc3870852ccc870ff644177a571ffd246fd0dd907acf4966580fea

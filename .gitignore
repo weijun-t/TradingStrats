@@ -1,0 +1,8 @@
+# Build output
+build/
+out/
+.vs/
+
+# Secrets: never commit Tiger credentials or keys
+tiger_openapi_config.properties
+*.pem
