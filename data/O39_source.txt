@@ -1,0 +1,9 @@
+source: Yahoo Finance via yfinance 1.9.0, ticker O39.SI
+retrieved_utc: 2026-12-29T07:50:10+00:00
+range: 2015-01-01 .. 2021-12-31
+prices: split-adjusted, NOT dividend-adjusted (Yahoo 'Close', auto_adjust=False)
+dropped_placeholder_bars: 2015-08-07, 2019-01-01, 2019-02-05, 2019-12-25, 2020-03-18
+share_basis: raw SGX price = csv price x 1.0 (prices are raw: no split or bonus adjustment was applied)
+dividends: ex-dividend date, per share, same share basis as prices
+bars_sha256: bfa2414960ede8553cf99d8dc1b552ede223eff4a1f60cc16be4bc0e73558a85
+dividends_sha256: 388c24feec0007bdfe893f1d3ee412dd23399d3479ce2b16bd0015f56a1ad097

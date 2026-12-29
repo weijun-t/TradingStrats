@@ -1,0 +1,19 @@
+bars file:      data/U11_bars.csv  (1755 rows, 2015-01-02 to 2021-12-31)
+dividends file: data/U11_dividends.csv  (15 rows)
+trade window:   2016-01-01 to 2021-12-31 (earlier bars only warm up the average)
+strategy:       window 200, buffer 3%, RESEARCH SIZING: S$1000.00 per trade, fractional shares, lot sizes ignored
+costs:          slippage 0.05%, GST 7%, start cash S$2000.00
+
+STRATEGY
+  net profit:       S$491.16  = realised S$66.19 + unrealised S$242.37 + dividends S$182.60
+  fees paid:        S$28.17  (slippage is not in this; it is in the fill prices)
+  closed trades:    5   win rate 20.00% (1 wins)
+  average win/loss: S$449.25 / -S$61.60
+  max drawdown:     S$471.51 = 47.0% of the most invested (S$1002.56), 23.6% of starting cash
+  OPEN POSITION:    46.4021 shares, bought 2020-11-12 at 21.5508; valued at the last close 26.9000 minus estimated exit costs S$3.29 (slippage + fees) => unrealised S$242.37
+BUY-AND-HOLD
+  net profit:       S$660.56  (dividends S$301.02, entry fees S$2.56, estimated exit costs S$3.40)
+  entry:            50.7618 shares on 2016-01-04 at 19.6998
+  max drawdown:     S$549.24 = 54.8% of the amount invested (S$1002.56)
+skipped orders:     0
+trades written to results\trades_U11_3pct.csv (6 rows); run logged to logs\runs.csv

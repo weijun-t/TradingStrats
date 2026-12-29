@@ -56,8 +56,9 @@ static void rejectsBadPrices() {
     EXPECT(barsRejected(H + "2015-01-02,0,11,9,10\n", "positive"), "open = 0 -> rejected (non-positive)");
     EXPECT(barsRejected(H + "2015-01-02,10,11,-1,10\n", "positive"), "low = -1 -> rejected (non-positive)");
     EXPECT(barsRejected(H + "2015-01-02,10,9,11,10\n", "high < low"), "high 9 < low 11 -> rejected");
-    EXPECT(barsRejected(H + "2015-01-02,12,11,9,10\n", "outside"),
-           "open 12 above high 11 -> rejected (extra check: open/close inside [low, high])");
+    auto odd = loadBars(writeTemp("odd.csv", H + "2015-01-02,12,11,9,10\n"));
+    EXPECT(odd.bars.size() == 1 && odd.warnings.size() == 1 && odd.warnings[0].find("outside") != std::string::npos,
+           "open 12 above high 11 -> row kept, but a WARNING is reported (not an error)");
 }
 
 static void rejectsMalformedRows() {

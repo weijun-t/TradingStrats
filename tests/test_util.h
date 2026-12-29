@@ -30,3 +30,7 @@ inline int finish() {
 
 #define SECTION(title) std::cout << "\n== " << title << "\n"
 #define EXPECT(cond, desc) testutil::report((cond), (desc), #cond, __LINE__)
+
+#include <cmath>
+// True if two numbers are equal apart from floating-point noise.
+inline bool approx(double a, double b, double eps = 1e-9) { return std::fabs(a - b) <= eps; }

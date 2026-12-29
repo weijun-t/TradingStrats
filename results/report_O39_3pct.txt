@@ -1,0 +1,20 @@
+bars file:      data/O39_bars.csv  (1755 rows, 2015-01-02 to 2021-12-31)
+dividends file: data/O39_dividends.csv  (14 rows)
+data warning: data/O39_bars.csv:1503: 2020-12-31 open/close outside the [low, high] range (kept as is)
+trade window:   2016-01-01 to 2021-12-31 (earlier bars only warm up the average)
+strategy:       window 200, buffer 3%, RESEARCH SIZING: S$1000.00 per trade, fractional shares, lot sizes ignored
+costs:          slippage 0.05%, GST 7%, start cash S$2000.00
+
+STRATEGY
+  net profit:       S$411.55  = realised S$225.14 + unrealised S$0.00 + dividends S$186.41
+  fees paid:        S$30.80  (slippage is not in this; it is in the fill prices)
+  closed trades:    6   win rate 33.33% (2 wins)
+  average win/loss: S$320.20 / -S$57.21
+  max drawdown:     S$332.99 = 33.2% of the most invested (S$1002.56), 16.6% of starting cash
+  open position:    none at the end
+BUY-AND-HOLD
+  net profit:       S$558.72  (dividends S$275.65, entry fees S$2.56, estimated exit costs S$3.33)
+  entry:            113.0656 shares on 2016-01-04 at 8.8444
+  max drawdown:     S$596.99 = 59.5% of the amount invested (S$1002.56)
+skipped orders:     0
+trades written to results\trades_O39_3pct.csv (6 rows); run logged to logs\runs.csv

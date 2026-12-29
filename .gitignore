@@ -6,3 +6,9 @@ out/
 # Secrets: never commit Tiger credentials or keys
 tiger_openapi_config.properties
 *.pem
+logs/
+trades.csv
+
+# Third-party SDK copy (headers + prebuilt libs); recreate with tools/setup_tiger_sdk.ps1
+third_party/
+myeasylog.log

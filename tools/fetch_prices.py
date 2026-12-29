@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Download real daily DBS (SGX: D05) bars + dividends and save them in our CSV format.
+"""Download real daily SGX bars + dividends for one ticker and save them in our CSV format.
+(Default D05.SI = DBS. Use --ticker O39.SI etc. for others; files are named <code>_bars.csv.)
 
 Order of attempts (as requested):
   1. tigeropen SDK  -> only PROBED here (see probe_tiger for why it cannot be used as-is)
@@ -12,8 +13,8 @@ Rules this script enforces:
     download fails, it prints the problem and exits non-zero WITHOUT writing files.
 
 Usage:
-  python tools/fetch_dbs.py                         # Tiger skipped, Yahoo used
-  python tools/fetch_dbs.py --tiger-config <path>   # probe Tiger first (path to the
+  python tools/fetch_prices.py                         # Tiger skipped, Yahoo used
+  python tools/fetch_prices.py --tiger-config <path>   # probe Tiger first (path to the
                                                     # properties file or its folder)
 """
 import argparse
@@ -24,7 +25,8 @@ import sys
 
 START = dt.date(2015, 1, 1)
 END = dt.date(2021, 12, 31)  # inclusive. 2022+ is the locked test set: never fetched.
-YAHOO_TICKER = "D05.SI"
+YAHOO_TICKER = "D05.SI"  # overridden by --ticker
+SYMBOL = "D05"            # Tiger-style code, derived from the ticker
 
 
 def die(msg):
@@ -55,15 +57,15 @@ def probe_tiger(config_path):
     try:
         cfg = TigerOpenClientConfig(props_path=config_path)  # never print cfg: holds the key
         client = QuoteClient(cfg)
-        bars = client.get_bars(["D05"], period=BarPeriod.DAY, begin_time="2021-12-01",
+        bars = client.get_bars([SYMBOL], period=BarPeriod.DAY, begin_time="2021-12-01",
                                end_time="2021-12-31", right=QuoteRight.NR, limit=30)
         n = 0 if bars is None else len(bars)
-        print(f"[tiger] get_bars(D05, NR) returned {n} rows")
+        print(f"[tiger] get_bars({SYMBOL}, NR) returned {n} rows")
         if n == 0:
             print("[tiger] no SGX history returned (likely no SG quote permission). Falling back.")
             return False
-        client.get_corporate_split(["D05"], Market.SG, "2015-01-01", "2021-12-31")
-        client.get_corporate_dividend(["D05"], Market.SG, "2015-01-01", "2021-12-31")
+        client.get_corporate_split([SYMBOL], Market.SG, "2015-01-01", "2021-12-31")
+        client.get_corporate_dividend([SYMBOL], Market.SG, "2015-01-01", "2021-12-31")
         print("[tiger] SG corporate-action endpoints answered, but an EMPTY split table cannot be "
               "told apart from 'unsupported market', so the adjustment can't be verified. "
               "Falling back to Yahoo, which I can verify.")
@@ -143,7 +145,7 @@ def verify_adjustment(df):
     return not bad and ratio.min() < 0.9999
 
 
-def check_share_basis(df):
+def check_share_basis(df, tick):
     """Find the constant factor F such that Close*F lands on SGX's S$0.01 tick grid.
 
     Yahoo applies bonus issues silently (its split table stays empty), so prices come back
@@ -155,12 +157,12 @@ def check_share_basis(df):
     candidates = [1.0, 1.1, 1.2, 1.25, 1.5, 2.0, 3.0, 4.0, 5.0, 10.0, 0.5, 0.1]
     cols = df[["Open", "High", "Low", "Close"]]
     for f in candidates:
-        cents = cols * f * 100
-        price_ok = ((cents - cents.round()).abs() < 0.06).all(axis=None)
-        d = df.loc[df["Dividends"] > 0, "Dividends"] * f * 1000   # dividends can be 0.1 cent
+        steps = cols * f / tick
+        price_ok = ((steps - steps.round()).abs() < 0.06).all(axis=None)
+        d = df.loc[df["Dividends"] > 0, "Dividends"] * f / (tick / 10)   # dividends can be a tenth of a tick
         div_ok = ((d - d.round()).abs() < 0.06).all()
         if price_ok and div_ok:
-            print(f"[verify] all {len(df)} bars and {len(d)} dividends land on the tick grid "
+            print(f"[verify] all {len(df)} bars and {len(d)} dividends land on the tick grid  "
                   f"when multiplied by {f}  -> prices are the raw SGX prices divided by {f}")
             return f
     print("[verify] no constant factor puts the prices on the 1-cent grid")
@@ -175,10 +177,16 @@ def sha256(path):
 
 
 def main():
+    global YAHOO_TICKER, SYMBOL
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--tiger-config", help="Tiger properties file/folder (kept OUTSIDE the repo)")
     ap.add_argument("--out-dir", default="data")
+    ap.add_argument("--tick", type=float, default=0.01,
+                    help="price tick size of this instrument in S$ (stocks 0.01; the STI ETF quotes in 0.001)")
+    ap.add_argument("--ticker", default=YAHOO_TICKER, help="Yahoo ticker, e.g. O39.SI")
     args = ap.parse_args()
+    YAHOO_TICKER = args.ticker
+    SYMBOL = YAHOO_TICKER.split(".")[0]
 
     # ---- 1. Tiger first
     if args.tiger_config or os.environ.get("TIGEROPEN_PROPS_PATH"):
@@ -213,7 +221,7 @@ def main():
     if not adjustment_ok:
         die("adjustment check failed (see [verify] lines). Nothing written.")
 
-    factor = check_share_basis(df)
+    factor = check_share_basis(df, args.tick)
     if factor is None:
         die("prices are not a clean constant rescale of SGX tick prices. Nothing written.")
 
@@ -233,8 +241,8 @@ def main():
 
     # ---- write (temp file then rename, so a crash never leaves a half file)
     os.makedirs(args.out_dir, exist_ok=True)
-    bars_path = os.path.join(args.out_dir, "D05_bars.csv")
-    divs_path = os.path.join(args.out_dir, "D05_dividends.csv")
+    bars_path = os.path.join(args.out_dir, f"{SYMBOL}_bars.csv")
+    divs_path = os.path.join(args.out_dir, f"{SYMBOL}_dividends.csv")
     out = df[ohlc].round(4)
     out.index = out.index.strftime("%Y-%m-%d")
     out.index.name = "date"
@@ -249,14 +257,14 @@ def main():
     os.replace(divs_path + ".tmp", divs_path)
 
     import yfinance
-    meta = os.path.join(args.out_dir, "D05_source.txt")
+    meta = os.path.join(args.out_dir, f"{SYMBOL}_source.txt")
     with open(meta, "w") as f:
         f.write(f"source: Yahoo Finance via yfinance {yfinance.__version__}, ticker {YAHOO_TICKER}\n"
                 f"retrieved_utc: {dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')}\n"
                 f"range: {START} .. {END}\n"
                 f"prices: split-adjusted, NOT dividend-adjusted (Yahoo 'Close', auto_adjust=False)\n"
                 f"dropped_placeholder_bars: {', '.join(dropped) or 'none'}\n"
-                f"share_basis: raw SGX price = csv price x {factor} (Yahoo applied a bonus-issue adjustment)\n"
+                f"share_basis: raw SGX price = csv price x {factor}" + (" (Yahoo applied a bonus-issue adjustment)" if factor != 1.0 else " (prices are raw: no split or bonus adjustment was applied)") + f"\n"
                 f"dividends: ex-dividend date, per share, same share basis as prices\n"
                 f"bars_sha256: {sha256(bars_path)}\ndividends_sha256: {sha256(divs_path)}\n")
     print(f"\nwrote {bars_path} ({len(out)} rows), {divs_path} ({len(dv)} rows), {meta}")

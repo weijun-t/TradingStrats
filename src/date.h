@@ -23,3 +23,7 @@ inline bool operator<(const Date& a, const Date& b) {
     if (a.month != b.month) return a.month < b.month;
     return a.day < b.day;
 }
+inline bool operator!=(const Date& a, const Date& b) { return !(a == b); }
+inline bool operator>(const Date& a, const Date& b) { return b < a; }
+inline bool operator<=(const Date& a, const Date& b) { return !(b < a); }
+inline bool operator>=(const Date& a, const Date& b) { return !(a < b); }

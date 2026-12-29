@@ -106,9 +106,12 @@ BarsResult loadBars(const std::string& path, const GapOptions& gaps) {
         if (b.open <= 0 || b.high <= 0 || b.low <= 0 || b.close <= 0)
             fail(path, line, "prices must be positive");
         if (b.high < b.low) fail(path, line, "high < low");
-        // Extra sanity check: open and close must lie within [low, high].
+        // Extra sanity check: open and close should lie within [low, high]. This is a WARNING,
+        // not an error: the official close is set in a closing auction that a data vendor's
+        // intraday high/low may not include, so one odd row should not block a whole file.
         if (b.open > b.high || b.open < b.low || b.close > b.high || b.close < b.low)
-            fail(path, line, "open/close outside the [low, high] range");
+            result.warnings.push_back(path + ":" + std::to_string(line) + ": " + b.date.toString() +
+                                      " open/close outside the [low, high] range (kept as is)");
 
         if (!result.bars.empty()) {
             const Date& prev = result.bars.back().date;
