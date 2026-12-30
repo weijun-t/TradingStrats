@@ -76,6 +76,20 @@ struct TigerPosition {
     double unrealizedPnl = 0;
 };
 
+// One order as Tiger reports it (any state). `mark` is the free-text tag we put on our own
+// orders (see trader.h); it is how we recognise an order as ours after a restart.
+struct TigerOrder {
+    std::string id;
+    std::string symbol;       // as Tiger prints it
+    std::string action;       // "BUY" / "SELL"
+    long long quantity = 0;
+    long long filled = 0;
+    std::string status;       // e.g. Submitted, PartiallyFilled, Filled, Cancelled ...
+    std::string mark;
+    Date openDate;            // Singapore date the order was opened
+    std::string reason;       // failure text from Tiger, if any
+};
+
 enum class BarRight { Adjusted, Raw };   // Adjusted = Tiger's forward adjustment (BR)
 
 // Connects with the credentials in `propsPath` (a tiger_openapi_config.properties file).
@@ -97,7 +111,13 @@ public:
     // Daily bars for `symbol` between the two dates (inclusive). Dates are Singapore dates.
     std::vector<Bar> dailyBars(const std::string& symbol, Date from, Date to, BarRight right);
 
+    // Every order opened on or after `since` (a Singapore date), in any state. Throws TigerError if
+    // the answer cannot be read completely: a partial list would make duplicate checks unsafe.
+    std::vector<TigerOrder> orders(Date since);
+
     // --- diagnostics (read-only) ---
+    // Tiger's contract record for a stock (lot size, order types it accepts, ...), as JSON text.
+    std::string contractInfo(const std::string& symbol);
     // The market-data permissions of this login, as the server's JSON text.
     std::string quotePermissions();
     // Asks Tiger for its symbol list of `market` ("SG", "US", "ALL", ...) and returns the entries
@@ -106,6 +126,7 @@ public:
     std::vector<std::string> searchSymbols(const std::string& market, const std::string& needle, size_t& totalEntries);
 
 private:
+    friend class TigerPaperGateway;   // the only other class that may use the session (tiger_orders.cpp)
     struct Impl;
     std::unique_ptr<Impl> impl_;
 };

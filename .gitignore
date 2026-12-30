@@ -12,3 +12,5 @@ trades.csv
 # Third-party SDK copy (headers + prebuilt libs); recreate with tools/setup_tiger_sdk.ps1
 third_party/
 myeasylog.log
+# Runtime switch file for the paper trader (its presence blocks all orders)
+KILL_SWITCH

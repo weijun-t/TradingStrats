@@ -17,7 +17,7 @@
 #include "tigerapi/model.h"
 #include "tigerapi/quote_client.h"
 #include "tigerapi/trade_client.h"
-#include "tiger_reader.h"
+#include "tiger_impl.h"
 
 using namespace TIGER_API;
 
@@ -26,22 +26,6 @@ namespace {
 std::string narrow(const utility::string_t& s) { return utility::conversions::to_utf8string(s); }
 utility::string_t wide(const std::string& s) { return utility::conversions::to_string_t(s); }
 
-// days since 1970-01-01 -> calendar date (Howard Hinnant's algorithm, the inverse of Date::daysSinceEpoch).
-Date dateFromDays(long z) {
-    z += 719468;
-    const long era = (z >= 0 ? z : z - 146096) / 146097;
-    const long doe = z - era * 146097;
-    const long yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-    const long y = yoe + era * 400;
-    const long doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    const long mp = (5 * doy + 2) / 153;
-    Date d;
-    d.day = static_cast<int>(doy - (153 * mp + 2) / 5 + 1);
-    d.month = static_cast<int>(mp < 10 ? mp + 3 : mp - 9);
-    d.year = static_cast<int>(y + (d.month <= 2));
-    return d;
-}
-
 const long long kMsPerDay = 86400000LL;
 const long long kSgtOffsetMs = 8LL * 3600 * 1000;   // Singapore is UTC+8, no daylight saving
 
@@ -49,7 +33,7 @@ const long long kSgtOffsetMs = 8LL * 3600 * 1000;   // Singapore is UTC+8, no da
 Date sgDateFromMs(long long ms) {
     long long shifted = ms + kSgtOffsetMs;
     long long days = shifted >= 0 ? shifted / kMsPerDay : -((-shifted + kMsPerDay - 1) / kMsPerDay);
-    return dateFromDays(static_cast<long>(days));
+    return Date::fromDaysSinceEpoch(static_cast<long>(days));
 }
 
 long long sgMidnightMs(const Date& d) { return d.daysSinceEpoch() * kMsPerDay - kSgtOffsetMs; }
@@ -68,12 +52,7 @@ std::string textField(const web::json::value& v, const char* name) {
 
 }  // namespace
 
-struct TigerReader::Impl {
-    std::unique_ptr<ClientConfig> config;
-    std::unique_ptr<TradeClient> trade;
-    std::unique_ptr<QuoteClient> quote;
-    std::string account;
-};
+// (TigerReader::Impl is defined in tiger_impl.h so tiger_orders.cpp can share the same session.)
 
 TigerReader::TigerReader(const std::string& propsPath, bool grabQuotePermission) : impl_(new Impl) {
     std::string problem = configLocationProblem(propsPath);
@@ -240,4 +219,61 @@ std::vector<std::string> TigerReader::searchSymbols(const std::string& market, c
         rethrow("get_all_symbol_names", e);
     }
     return hits;
+}
+
+namespace {
+// A number field as an integer; 0 if absent or not a number.
+long long numberField(const web::json::value& v, const char* name) {
+    auto key = wide(name);
+    if (!v.is_object() || !v.has_field(key)) return 0;
+    const auto& f = v.at(key);
+    if (!f.is_number()) return 0;
+    return f.as_number().is_uint64() ? static_cast<long long>(f.as_number().to_uint64()) : f.as_number().to_int64();
+}
+}  // namespace
+
+std::vector<TigerOrder> TigerReader::orders(Date since) {
+    const int limit = 100;
+    std::vector<TigerOrder> out;
+    try {
+        // Every state (active, filled, cancelled, rejected): the duplicate check must see them all.
+        web::json::value res = impl_->trade->get_orders(
+            wide(impl_->account), U(""), U("ALL"), U(""), static_cast<time_t>(sgMidnightMs(since)),
+            static_cast<time_t>(-1), limit, false, web::json::value::array(), U(""), U(""));
+        const web::json::value* items = nullptr;
+        if (res.is_array()) items = &res;
+        else if (res.is_object() && res.has_field(U("items")) && res.at(U("items")).is_array()) items = &res.at(U("items"));
+        else if (res.is_null()) return out;
+        if (!items) throw TigerError("get_orders: unexpected response shape, cannot read the order list");
+        for (const auto& it : items->as_array()) {
+            TigerOrder o;
+            long long id = numberField(it, "id");
+            o.id = id ? std::to_string(id) : textField(it, "id");
+            o.symbol = textField(it, "symbol");
+            o.action = textField(it, "action");
+            o.quantity = numberField(it, "totalQuantity");
+            o.filled = numberField(it, "filledQuantity");
+            o.status = textField(it, "status");
+            o.mark = textField(it, "userMark");
+            o.reason = textField(it, "reason");
+            long long openMs = numberField(it, "openTime");
+            o.openDate = openMs > 0 ? sgDateFromMs(openMs) : since;
+            out.push_back(o);
+        }
+        if (static_cast<int>(out.size()) >= limit)
+            throw TigerError("get_orders returned the maximum of 100 orders, so the list may be incomplete");
+    } catch (const TigerError&) {
+        throw;
+    } catch (const std::exception& e) {
+        rethrow("get_orders", e);
+    }
+    return out;
+}
+
+std::string TigerReader::contractInfo(const std::string& symbol) {
+    try {
+        return narrow(impl_->trade->get_contract(wide(symbol), U("STK")).serialize());
+    } catch (const std::exception& e) {
+        rethrow("get_contract", e);
+    }
 }

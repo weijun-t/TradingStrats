@@ -31,6 +31,21 @@ std::string Date::toString() const {
     return buf;
 }
 
+// "civil from days" (Howard Hinnant): the exact inverse of daysSinceEpoch().
+Date Date::fromDaysSinceEpoch(long z) {
+    z += 719468;
+    const long era = (z >= 0 ? z : z - 146096) / 146097;
+    const long doe = z - era * 146097;
+    const long yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    const long doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    const long mp = (5 * doy + 2) / 153;
+    Date d;
+    d.day = static_cast<int>(doy - (153 * mp + 2) / 5 + 1);
+    d.month = static_cast<int>(mp < 10 ? mp + 3 : mp - 9);
+    d.year = static_cast<int>(yoe + era * 400 + (d.month <= 2 ? 1 : 0));
+    return d;
+}
+
 // Standard "days from civil" algorithm (Howard Hinnant). It counts days using
 // years that start in March, so the leap day is always the last day of a year.
 long Date::daysSinceEpoch() const {

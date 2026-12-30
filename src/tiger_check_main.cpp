@@ -61,6 +61,7 @@ static void runProbe(TigerReader& tiger) {
 int main(int argc, char** argv) {
     std::string config, symbol, fromText, toText, compareCsv;
     bool raw = false, grab = false, probe = false;
+    std::string contractSymbol;
     if (const char* env = std::getenv("TIGER_PROPS_PATH")) config = env;
 
     for (int i = 1; i < argc; ++i) {
@@ -77,6 +78,7 @@ int main(int argc, char** argv) {
         else if (a == "--raw") raw = true;
         else if (a == "--grab-permission") grab = true;
         else if (a == "--probe") probe = true;
+        else if (a == "--contract") next(contractSymbol);
         else { usage(); return 2; }
     }
     if (config.empty()) { usage(); return 2; }
@@ -116,6 +118,10 @@ int main(int argc, char** argv) {
                         p.latestPrice, p.marketValue, p.unrealizedPnl);
 
         if (probe) runProbe(tiger);
+        if (!contractSymbol.empty()) {
+            std::printf("\nCONTRACT %s\n", contractSymbol.c_str());
+            std::printf("  %s\n", tiger.contractInfo(contractSymbol).c_str());
+        }
 
         if (wantBars) {
             std::printf("\nDAILY BARS %s %s..%s (%s)\n", symbol.c_str(), fromText.c_str(), toText.c_str(),

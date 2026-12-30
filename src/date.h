@@ -13,6 +13,10 @@ struct Date {
 
     // Days since 1970-01-01. Lets us subtract dates to get a day count.
     long daysSinceEpoch() const;
+
+    // The inverse of daysSinceEpoch(), and date arithmetic built on it.
+    static Date fromDaysSinceEpoch(long days);
+    Date plusDays(long n) const { return fromDaysSinceEpoch(daysSinceEpoch() + n); }
 };
 
 inline bool operator==(const Date& a, const Date& b) {
